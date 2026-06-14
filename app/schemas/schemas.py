@@ -11,24 +11,33 @@ from typing import Optional
 # ─── Auth ─────────────────────────────────────────────────────────────────────
 
 # Schema de entrada para o cadastro de novo usuário
+# (alinhado à tabela `usuario` do banco: nome_usuario, email, hash_senha, tipo_perfil)
 class CadastroInput(BaseModel):
-    nome: str            # Nome completo do usuário
-    email: EmailStr      # E-mail validado automaticamente pelo Pydantic (ex: usuario@ifpa.edu.br)
-    matricula: str       # Número de matrícula institucional
-    senha: str           # Senha em texto puro — será transformada em hash antes de salvar no BD
+    nome: str            # → usuario.nome_usuario
+    email: EmailStr      # → usuario.email (validado pelo Pydantic; é único no banco)
+    senha: str           # Senha em texto puro — será transformada em hash antes de salvar
     confirmar_senha: str # Repetição da senha — o service valida se é igual a `senha`
 
 
 # Schema de entrada para o login
 class LoginInput(BaseModel):
-    email: EmailStr  # E-mail do usuário (usado como login/identificador único)
+    email: EmailStr  # E-mail do usuário (identificador único)
     senha: str       # Senha em texto puro — será comparada ao hash armazenado no BD
 
 
 # Schema de saída após login bem-sucedido
 class TokenOutput(BaseModel):
     token: str   # Token JWT gerado — deve ser enviado no header Authorization das próximas requisições
-    perfil: str  # Perfil do usuário: 'admin_geral', 'admin_local' ou 'aluno'
+    perfil: str  # Perfil do usuário: 'Comum' ou 'Administrador Geral'
+
+
+# Schema de saída para listar usuários (NUNCA inclui a senha/hash)
+class UsuarioOutput(BaseModel):
+    id_usuario: int
+    nome_usuario: str
+    email: EmailStr
+    tipo_perfil: str
+    criado_em: Optional[datetime] = None
 
 
 # ─── Turma ────────────────────────────────────────────────────────────────────

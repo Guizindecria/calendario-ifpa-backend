@@ -5,8 +5,20 @@ from pydantic_settings import BaseSettings
 # Herdar de BaseSettings faz com que os valores sejam lidos do arquivo .env
 class Settings(BaseSettings):
 
-    # Endereço do servidor MySQL
-    DB_HOST: str = "[IP_ADDRESS]/localhost"
+    # Qual banco usar: "mysql" (produção/Aiven) ou "sqlite" (apenas testes locais)
+    DB_ENGINE: str = "mysql"
+
+    # Caminho do arquivo SQLite (usado apenas quando DB_ENGINE = "sqlite")
+    SQLITE_PATH: str = "local_teste.db"
+
+    # Endereço do servidor MySQL (no Aiven, algo como nome-projeto.aivencloud.com)
+    DB_HOST: str = "localhost"
+
+    # Porta do MySQL (no Aiven costuma ser uma porta alta, ex: 12345; padrão local é 3306)
+    DB_PORT: int = 3306
+
+    # Liga a conexão segura (TLS). O Aiven EXIGE SSL, então deixe True em produção.
+    DB_SSL: bool = True
 
     # Usuário do banco de dados
     DB_USER: str = "root"
@@ -15,7 +27,7 @@ class Settings(BaseSettings):
     DB_PASS: str = ""
 
     # Nome do banco de dados que será usado
-    DB_NAME: str = "calendario_academico"
+    DB_NAME: str = "projeto_integrador"
 
     # Chave secreta para assinar os tokens JWT (DEVE ser trocada no .env)
     JWT_SECRET: str = ""

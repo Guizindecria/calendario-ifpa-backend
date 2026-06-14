@@ -5,6 +5,9 @@ from fastapi import FastAPI
 # (necessário para o frontend hospedado conseguir falar com o backend)
 from fastapi.middleware.cors import CORSMiddleware
 
+# Camada de banco — usada para criar a tabela usuario na inicialização
+from app.core import banco
+
 # Importa os roteadores de cada módulo da aplicação
 # Cada roteador agrupa as rotas de um tema (auth, turmas, eventos, etc.)
 from app.routers.routers import (
@@ -24,10 +27,23 @@ app = FastAPI(title="Calendário Acadêmico IFPA")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],      # quais sites podem chamar a API ("*" = todos)
-    allow_credentials=True,
+    allow_credentials=False,  # não usamos cookies (o token vai no corpo/cabeçalho)
     allow_methods=["*"],      # quais métodos HTTP são permitidos (GET, POST, etc.)
     allow_headers=["*"],      # quais cabeçalhos são permitidos
 )
+
+
+# Ao iniciar a API, garante que a tabela `usuario` existe.
+# Se o banco não estiver acessível, a API ainda sobe (apenas registra um aviso),
+# para que /docs continue funcionando.
+@app.on_event("startup")
+def inicializar_banco():
+    try:
+        banco.init_usuario()
+        print("Tabela 'usuario' verificada/criada com sucesso.")
+    except Exception as erro:
+        print("AVISO: não foi possível inicializar o banco:", erro)
+
 
 # Rota raiz simples — útil para checar rapidamente se a API está no ar
 @app.get("/")

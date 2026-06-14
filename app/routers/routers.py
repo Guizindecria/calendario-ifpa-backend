@@ -44,6 +44,12 @@ def cadastro(dados: CadastroInput):
 def login(dados: LoginInput):
     return services.autenticar_usuario(dados)  # busca o usuário no BD e verifica a senha
 
+# Rota para visualizar os usuários cadastrados (sem a senha)
+# Útil para conferência/demonstração. Em produção, convém restringir a admins.
+@auth_router.get("/usuarios")
+def usuarios():
+    return services.listar_usuarios()
+
 
 # ═══════════════════════════════════════════════
 # TURMAS  /turmas

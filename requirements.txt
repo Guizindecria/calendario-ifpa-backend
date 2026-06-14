@@ -5,3 +5,5 @@ bcrypt
 pydantic[email]
 pydantic-settings
 python-dotenv
+PyMySQL
+cryptography

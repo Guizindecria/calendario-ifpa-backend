@@ -11,39 +11,71 @@ Cada função indica claramente o que deve ser feito e quais tabelas estão envo
 # criar_token: gera o JWT após login bem-sucedido
 from app.core.seguranca import hash_senha, verificar_senha, criar_token
 
+# Camada de acesso ao banco (faz os INSERT/SELECT na tabela usuario)
+from app.core import banco
+
+# HTTPException para retornar erros HTTP corretos (401, 409, 422...)
+from fastapi import HTTPException
+
 
 # ═══════════════════════════════════════════════
-# AUTH
+# AUTH  (IMPLEMENTADO — tabela usuario)
 # ═══════════════════════════════════════════════
 
 def cadastrar_usuario(dados):
     """
-    Tabelas: usuario
-    - Validar que senha == confirmar_senha
-    - Verificar que login (email) ainda não existe
-    - Inserir novo registro com hash_senha(dados.senha)
+    Tabela: usuario
+    - Valida que senha == confirmar_senha
+    - Verifica que o e-mail ainda não existe (é único)
+    - Insere o usuário com a senha em hash (bcrypt) e perfil 'Comum'
+    Mapeamento: dados.nome → nome_usuario | dados.email → email
+                hash_senha(dados.senha) → hash_senha | 'Comum' → tipo_perfil
     """
-    # dados.nome          → usuario.nome_usuario
-    # dados.email         → usuario.login
-    # hash_senha(dados.senha) → usuario.hash_senha  (NUNCA salvar senha pura)
-    # dados.matricula     → usado para vincular ao perfil institucional (se aplicável)
-    # perfil padrão de novos cadastros = 'aluno' (nunca permitir auto-cadastro como admin)
-    raise NotImplementedError("Equipe BD: implementar INSERT em usuario")
+    # 1. Senhas precisam ser iguais
+    if dados.senha != dados.confirmar_senha:
+        raise HTTPException(status_code=422, detail="As senhas não coincidem.")
+
+    # 2. E-mail não pode estar cadastrado
+    if banco.email_existe(dados.email):
+        raise HTTPException(status_code=409, detail="Este e-mail já está cadastrado.")
+
+    # 3. Insere o usuário (senha NUNCA é salva em texto puro)
+    novo_id = banco.inserir_usuario(
+        nome=dados.nome,
+        email=dados.email,
+        hash_senha=hash_senha(dados.senha),
+        tipo_perfil="Comum",  # todo novo cadastro entra como usuário comum
+    )
+
+    return {"mensagem": "Usuário cadastrado com sucesso.", "id_usuario": novo_id}
 
 
 def autenticar_usuario(dados):
     """
-    Tabelas: usuario, usuario_turma
-    - Buscar usuario pelo login (email)
-    - Verificar senha com verificar_senha()
-    - Retornar criar_token(id_usuario, perfil)
+    Tabela: usuario
+    - Busca o usuário pelo e-mail
+    - Confere a senha com verificar_senha()
+    - Retorna {token, perfil}
     """
-    # 1. SELECT * FROM usuario WHERE login = dados.email
-    # 2. Se não encontrar → HTTPException 401 ("Credenciais inválidas")
-    # 3. verificar_senha(dados.senha, usuario.hash_senha) → False → HTTPException 401
-    # 4. Buscar perfil do usuário (ex: via usuario_turma ou coluna perfil na tabela usuario)
-    # 5. Retornar TokenOutput(token=criar_token(id_usuario, perfil), perfil=perfil)
-    raise NotImplementedError("Equipe BD: implementar SELECT + verificação")
+    # 1. Busca o usuário pelo e-mail
+    usuario = banco.buscar_por_email(dados.email)
+
+    # 2/3. Se não existir OU a senha estiver errada → 401 (mensagem genérica por segurança)
+    if usuario is None or not verificar_senha(dados.senha, usuario["hash_senha"]):
+        raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
+
+    # 4. Gera o token JWT com o id e o perfil do usuário
+    token = criar_token(usuario["id_usuario"], usuario["tipo_perfil"])
+
+    return {"token": token, "perfil": usuario["tipo_perfil"]}
+
+
+def listar_usuarios():
+    """
+    Tabela: usuario
+    - Retorna todos os usuários cadastrados (SEM a senha), para visualização.
+    """
+    return banco.listar_usuarios()
 
 
 # ═══════════════════════════════════════════════
