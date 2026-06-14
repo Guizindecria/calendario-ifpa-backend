@@ -1,0 +1,9 @@
+# Configuração de deploy no Render (https://render.com)
+# Com este arquivo, o Render monta o serviço automaticamente (Blueprint).
+services:
+  - type: web
+    name: calendario-ifpa-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
