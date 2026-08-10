@@ -1,67 +1,70 @@
-# Importa a classe FastAPI, que é o framework usado para criar a API
+"""
+main.py
+-------
+Ponto de entrada da API: cria a aplicação, configura o CORS e registra
+as rotas de autenticação.
+"""
+
+# asynccontextmanager é usado para declarar o ciclo de vida da aplicação
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-# Importa o middleware de CORS, que libera o navegador a chamar a API de outro domínio
-# (necessário para o frontend hospedado conseguir falar com o backend)
+# CORS: autoriza o navegador a chamar esta API a partir de outro endereço
+# (necessário porque o frontend é servido de um domínio diferente)
 from fastapi.middleware.cors import CORSMiddleware
 
-# Camada de banco — usada para criar a tabela usuario na inicialização
 from app.core import banco
+from app.core.config import settings
+from app.routers.auth import router as auth_router
 
-# Importa os roteadores de cada módulo da aplicação
-# Cada roteador agrupa as rotas de um tema (auth, turmas, eventos, etc.)
-from app.routers.routers import (
-    auth_router,          # rotas de autenticação: /auth/cadastro, /auth/login
-    turmas_router,        # rotas de turmas: /turmas/
-    eventos_router,       # rotas de eventos: /eventos/
-    aulas_router,         # rotas de aulas: /aulas/
-    notificacoes_router,  # rotas de notificações: /notificacoes/
+
+@asynccontextmanager
+async def ciclo_de_vida(app: FastAPI):
+    """Executa uma vez ao subir a API e uma vez ao encerrar.
+
+    Substitui @app.on_event("startup"), que está depreciado no FastAPI atual.
+    O código antes do `yield` roda na inicialização; o de depois, no desligamento.
+    """
+    if settings.CRIAR_TABELAS:
+        # Só roda em desenvolvimento. Em produção a estrutura vem do .sql
+        # da equipe de banco — ver comentário em config.CRIAR_TABELAS.
+        try:
+            banco.init_usuario()
+            print("Tabela 'usuario' verificada/criada (modo desenvolvimento).")
+        except Exception as erro:
+            # A API sobe mesmo sem banco, para que /docs continue acessível
+            # e o erro fique visível nos logs em vez de derrubar o serviço.
+            print("AVISO: não foi possível criar a tabela:", erro)
+    else:
+        print("Criação automática de tabelas desligada (CRIAR_TABELAS=False).")
+
+    yield  # a partir daqui a aplicação está no ar
+
+
+app = FastAPI(
+    title="Calendário Acadêmico IFPA — Autenticação",
+    description="API de cadastro e login do Projeto Integrador.",
+    version="1.0.0",
+    lifespan=ciclo_de_vida,
 )
 
-# Cria a instância principal da aplicação FastAPI
-# O título aparece na documentação automática em /docs
-app = FastAPI(title="Calendário Acadêmico IFPA")
-
-# Libera o acesso à API a partir de qualquer origem (frontend hospedado, etc.)
-# Em produção real, troque allow_origins=["*"] pela URL exata do seu frontend.
+# allow_origins=["*"] libera qualquer origem. É prático durante o
+# desenvolvimento; antes da entrega final, troque pela URL exata do frontend.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],      # quais sites podem chamar a API ("*" = todos)
-    allow_credentials=False,  # não usamos cookies (o token vai no corpo/cabeçalho)
-    allow_methods=["*"],      # quais métodos HTTP são permitidos (GET, POST, etc.)
-    allow_headers=["*"],      # quais cabeçalhos são permitidos
+    allow_origins=["*"],
+    allow_credentials=False,  # não usamos cookies: o token vai no cabeçalho
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
-# Ao iniciar a API, garante que a tabela `usuario` existe.
-# Se o banco não estiver acessível, a API ainda sobe (apenas registra um aviso),
-# para que /docs continue funcionando.
-@app.on_event("startup")
-def inicializar_banco():
-    try:
-        banco.init_usuario()
-        print("Tabela 'usuario' verificada/criada com sucesso.")
-    except Exception as erro:
-        print("AVISO: não foi possível inicializar o banco:", erro)
-
-
-# Rota raiz simples — útil para checar rapidamente se a API está no ar
-@app.get("/")
+@app.get("/", tags=["Status"])
 def raiz():
-    return {"mensagem": "API do Calendário Acadêmico IFPA no ar. Acesse /docs para a documentação."}
+    """Rota simples para verificar se a API está no ar."""
+    return {"mensagem": "API de autenticação no ar. Acesse /docs para a documentação."}
 
-# Registra o roteador de autenticação na aplicação
-# Todas as rotas definidas em auth_router ficam disponíveis com o prefixo /auth
+
+# Registra as rotas de autenticação (/auth/cadastro, /auth/login, /auth/eu, /auth/usuarios)
 app.include_router(auth_router)
-
-# Registra o roteador de turmas — prefixo /turmas
-app.include_router(turmas_router)
-
-# Registra o roteador de eventos — prefixo /eventos
-app.include_router(eventos_router)
-
-# Registra o roteador de aulas — prefixo /aulas
-app.include_router(aulas_router)
-
-# Registra o roteador de notificações — prefixo /notificacoes
-app.include_router(notificacoes_router)

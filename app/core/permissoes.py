@@ -1,52 +1,64 @@
-# Importa Depends (injeção de dependência do FastAPI) e HTTPException (para lançar erros HTTP)
+"""
+permissoes.py
+-------------
+Controle de acesso por perfil.
+
+IMPORTANTE — correção feita nesta etapa:
+os perfis aqui precisam ser EXATAMENTE os mesmos valores gravados na
+coluna `usuario.tipo_perfil`, que é um ENUM('Comum','Administrador Geral').
+A versão anterior comparava com 'admin_geral' / 'admin_local' / 'aluno',
+nomes que nunca chegam a existir no banco — o efeito era que toda rota
+protegida devolvia 403 mesmo para um usuário corretamente autenticado.
+"""
+
+# Depends = injeção de dependência do FastAPI; HTTPException = erro HTTP
 from fastapi import Depends, HTTPException
 
-# Importa o esquema OAuth2 com fluxo de senha
+# Esquema que lê o token do cabeçalho "Authorization: Bearer <token>"
 from fastapi.security import OAuth2PasswordBearer
 
-# Importa a função que lê e valida o token JWT
+# Função que valida e decodifica o JWT
 from app.core.seguranca import decodificar_token
 
-# Cria o esquema de autenticação OAuth2
-# tokenUrl="/auth/login"
+
+# Valores válidos da coluna usuario.tipo_perfil
+PERFIL_COMUM = "Comum"
+PERFIL_ADMIN = "Administrador Geral"
+
+# tokenUrl aponta para a rota que emite o token (usado pelo Swagger)
 oauth2 = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 def get_usuario_atual(token: str = Depends(oauth2)):
-    # Tenta decodificar o token recebido no header da requisição
+    """Lê o token da requisição e devolve os dados do usuário logado."""
+
     payload = decodificar_token(token)
 
-    # Se o token for inválido ou expirado, decodificar_token retorna None
+    # decodificar_token devolve None quando o token é inválido ou expirou
     if not payload:
-        # Lança erro 401 Unauthorized — o cliente precisa fazer login novamente
         raise HTTPException(status_code=401, detail="Token inválido ou expirado")
 
-    # Retorna um dicionário com os dados do usuário extraídos do payload do token
-    # int(payload["sub"]) converte o id de volta para inteiro (foi salvo como string no token)
+    # int(payload["sub"]) desfaz a conversão para string feita ao criar o token
     return {"id_usuario": int(payload["sub"]), "perfil": payload["perfil"]}
 
 
 def requer_perfil(*perfis):
-    # Função interna que será usada como dependência pelo FastAPI
-    # Chama get_usuario_atual primeiro para garantir que o token é válido
+    """Fábrica de dependências: devolve uma dependência que só deixa passar
+    usuários cujo perfil esteja na lista informada."""
+
     def dependencia(usuario=Depends(get_usuario_atual)):
 
-        # Verifica se o perfil do usuário está na lista de perfis permitidos para a rota
         if usuario["perfil"] not in perfis:
-            # Lança erro 403 Forbidden — autenticado mas sem permissão para esse recurso
+            # 403 = autenticado, porém sem permissão para este recurso
             raise HTTPException(status_code=403, detail="Acesso negado")
 
-        # Perfil autorizado: retorna o usuário para ser injetado na função da rota
         return usuario
 
-    # Retorna a função de dependência configurada com os perfis recebidos
     return dependencia
 
-# Permite acesso apenas ao administrador geral do sistema
-so_admin_geral   = requer_perfil("admin_geral")
 
-# Permite acesso ao admin geral e ao admin local (ex: coordenador de turma)
-admins           = requer_perfil("admin_geral", "admin_local")
+# Só o administrador geral
+so_admin = requer_perfil(PERFIL_ADMIN)
 
-# Permite acesso a qualquer usuário autenticado (admin geral, admin local ou aluno)
-qualquer_usuario = requer_perfil("admin_geral", "admin_local", "aluno")
+# Qualquer usuário autenticado
+qualquer_usuario = requer_perfil(PERFIL_COMUM, PERFIL_ADMIN)

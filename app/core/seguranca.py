@@ -1,62 +1,69 @@
-# Importa a biblioteca bcrypt, usada para gerar e verificar hashes de senha de forma segura
+"""
+seguranca.py
+------------
+Hash de senha (bcrypt) e emissão/validação de token (JWT).
+
+Nenhuma senha é armazenada em texto puro em nenhum momento:
+o que vai para o banco é sempre o hash.
+"""
+
+# Biblioteca que gera e confere hashes de senha de forma segura
 import bcrypt
 
-# Importa o módulo jwt para criar/decodificar tokens JWT, e JWTError para capturar erros de token inválido
+# jwt cria/decodifica tokens; JWTError captura token inválido ou expirado
 from jose import jwt, JWTError
 
-# Importa datetime para obter a hora atual e timedelta para calcular o tempo de expiração do token
-from datetime import datetime, timedelta
+# timezone é usado para gerar a expiração em UTC de forma explícita
+from datetime import datetime, timedelta, timezone
 
-# Importa as configurações globais (JWT_SECRET, JWT_EXPIRE_MINUTES)
+# Configurações globais (JWT_SECRET, JWT_EXPIRE_MINUTES)
 from app.core.config import settings
 
 
 def hash_senha(senha: str) -> str:
-    """Recebe a senha em texto puro e retorna o hash bcrypt para salvar no banco."""
+    """Recebe a senha em texto puro e devolve o hash bcrypt para salvar no banco."""
 
-    # senha.encode() converte a string para bytes (bcrypt exige bytes)
-    # bcrypt.gensalt() gera um salt aleatório para tornar cada hash único
-    # bcrypt.hashpw() combina a senha com o salt e gera o hash
-    # .decode() converte o resultado de bytes de volta para string (para salvar no BD)
+    # .encode() converte a string para bytes (bcrypt exige bytes)
+    # gensalt() gera um salt aleatório, deixando cada hash único —
+    #   duas pessoas com a mesma senha têm hashes diferentes
+    # .decode() volta para string, para gravar em coluna de texto
     return bcrypt.hashpw(senha.encode(), bcrypt.gensalt()).decode()
 
 
 def verificar_senha(senha: str, hash_armazenado: str) -> bool:
-    """Compara a senha digitada pelo usuário com o hash salvo no banco.
-    Retorna True se a senha estiver correta, False caso contrário."""
+    """Compara a senha digitada com o hash salvo no banco."""
 
-    # senha.encode() converte a senha digitada para bytes
-    # hash_armazenado.encode() converte o hash do BD para bytes
-    # bcrypt.checkpw() refaz o hash internamente e compara — nunca compara texto puro
+    # checkpw() refaz o hash usando o salt embutido no hash armazenado
+    # e compara os dois — nunca há comparação de texto puro
     return bcrypt.checkpw(senha.encode(), hash_armazenado.encode())
 
 
 def criar_token(id_usuario: int, perfil: str) -> str:
-    """Gera um token JWT assinado com as informações do usuário autenticado."""
+    """Gera um token JWT assinado com os dados do usuário autenticado."""
 
-    # Monta o payload (dados que ficam dentro do token, visíveis mas não alteráveis)
+    # Payload: dados que ficam dentro do token.
+    # São legíveis por quem tiver o token, mas não podem ser alterados
+    # sem invalidar a assinatura — por isso nunca colocamos a senha aqui.
     payload = {
-        "sub": str(id_usuario),   # "sub" (subject) = identificador do usuário; deve ser string
-        "perfil": perfil,         # perfil do usuário: 'admin_geral', 'admin_local' ou 'aluno'
-        "exp": datetime.utcnow() + timedelta(minutes=settings.JWT_EXPIRE_MINUTES),
-        # "exp" = data/hora de expiração do token; calculada somando os minutos definidos no .env
+        "sub": str(id_usuario),  # "sub" (subject) = identificador do usuário
+        "perfil": perfil,        # perfil vindo da coluna tipo_perfil
+        # "exp" = momento de expiração. datetime.now(timezone.utc) substitui
+        # datetime.utcnow(), que está depreciado a partir do Python 3.12.
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES),
     }
 
-    # Assina e serializa o payload usando a chave secreta e o algoritmo HS256
-    # Retorna o token como string (ex: "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...")
+    # Assina o payload com a chave secreta usando o algoritmo HS256
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 
 def decodificar_token(token: str) -> dict | None:
-    """Valida e decodifica um token JWT. Retorna o payload como dicionário,
-    ou None se o token for inválido ou estiver expirado."""
+    """Valida e decodifica um JWT. Devolve o payload, ou None se for inválido."""
 
     try:
-        # Tenta decodificar o token verificando a assinatura e a validade
-        # algorithms=["HS256"] garante que só aceita tokens assinados com HS256
+        # algorithms=["HS256"] garante que só aceitamos tokens assinados
+        # com esse algoritmo — evita ataques de troca de algoritmo
         return jwt.decode(token, settings.JWT_SECRET, algorithms=["HS256"])
 
     except JWTError:
-        # Qualquer problema (token adulterado, expirado, malformado) cai aqui
-        # Retorna None para indicar que o token não é válido
+        # Token adulterado, expirado ou malformado cai aqui
         return None

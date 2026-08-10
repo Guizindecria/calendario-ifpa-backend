@@ -2,8 +2,28 @@
 # Com este arquivo, o Render monta o serviço automaticamente (Blueprint).
 services:
   - type: web
-    name: calendario-ifpa-api
+    name: calendario-ifpa-auth
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      # sync: false = o valor NÃO fica neste arquivo; é digitado no painel
+      # do Render. Assim a chave secreta não vai para o GitHub.
+      - key: JWT_SECRET
+        sync: false
+      - key: DB_ENGINE
+        value: mysql
+      # Em producao a estrutura vem do .sql da equipe de banco
+      - key: CRIAR_TABELAS
+        value: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        sync: false

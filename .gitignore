@@ -1,0 +1,19 @@
+# Ambiente virtual
+.venv/
+venv/
+env/
+
+# Cache do Python (NUNCA deve ir para o repositório)
+__pycache__/
+*.py[cod]
+
+# Variáveis de ambiente — contém senhas e a chave JWT
+.env
+
+# Banco local de testes
+*.db
+
+# Editores e sistema operacional
+.vscode/
+.idea/
+.DS_Store

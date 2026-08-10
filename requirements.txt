@@ -1,9 +1,14 @@
-fastapi
-uvicorn
-python-jose[cryptography]
-bcrypt
-pydantic[email]
-pydantic-settings
-python-dotenv
-PyMySQL
-cryptography
+# Versões fixadas: garantem que o deploy do Render instale exatamente
+# as mesmas bibliotecas testadas aqui. Sem isso, uma atualização de
+# terceiros pode quebrar o projeto sem ninguém ter alterado o código.
+
+fastapi==0.141.1              # framework da API
+uvicorn==0.52.1               # servidor que executa a aplicação
+pydantic==2.13.4              # validação dos dados de entrada e saída
+pydantic-settings==2.15.0     # leitura das configurações do .env
+email-validator==2.3.0        # habilita o tipo EmailStr do Pydantic
+python-dotenv==1.2.2          # carrega o arquivo .env
+bcrypt==5.0.0                 # hash das senhas
+python-jose[cryptography]==3.5.0   # geração e validação do token JWT
+cryptography==46.0.6          # dependência criptográfica do jose e do PyMySQL
+PyMySQL==1.2.0                # driver de conexão com o MySQL
